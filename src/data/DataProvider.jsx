@@ -18,6 +18,21 @@ export default function DataProvider({ uid, cryptoKey, children }) {
   const [online, setOnline] = useState(navigator.onLine)
   const [syncError, setSyncError] = useState(false)
   const [recurringError, setRecurringError] = useState('')
+  // Jour affiché par l'horloge de l'appareil. Relu chaque minute et au retour
+  // dans l'application : passé minuit (ou après un changement de fuseau),
+  // les périodiques du nouveau jour sont générées sans redémarrer.
+  const [today, setToday] = useState(() => localDay())
+  useEffect(() => {
+    const refresh = () => setToday(localDay())
+    const timer = setInterval(refresh, 60_000)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
   useEffect(() => {
     const update = () => setOnline(navigator.onLine)
     const failed = () => setSyncError(true)
@@ -130,7 +145,7 @@ export default function DataProvider({ uid, cryptoKey, children }) {
                 accountRows,
 
               throughDate:
-                localDay(),
+                today,
             })
         } catch {
           if (!cancelled) {
@@ -190,6 +205,7 @@ export default function DataProvider({ uid, cryptoKey, children }) {
     uid,
     cryptoKey,
     dataReady,
+    today,
     recurringRows,
     transactionRows,
     categoryRows,

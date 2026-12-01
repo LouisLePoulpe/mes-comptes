@@ -63,6 +63,7 @@ Dans Historique → Modifier, une **Sortie** peut être marquée « Dépense rem
 
 - Une opération est enregistrée à minuit UTC du jour choisi : c'est un **jour**, pas un instant. Il se lit toujours en UTC (`src/domain/calendar.js`), jamais avec `getMonth()` ou `toLocaleDateString()` sans `timeZone`, sinon changer de fuseau (ex. Paris → New York) décale les opérations de la veille et les fait changer de mois.
 - Seule la date « aujourd'hui » (valeur par défaut des formulaires, mois affiché au démarrage, périodiques à générer) suit l'horloge locale de l'appareil.
+- Ce jour est relu chaque minute et au retour dans l'application (`DataProvider`, 2.1.7) : passé minuit ou après un changement de fuseau, les périodiques du nouveau jour sont générées sans redémarrer.
 - `npm test` rejoue les tests de dates sous plusieurs fuseaux (`npm run test:tz`).
 
 ## Suppression d'une occurrence périodique (2.1.6)

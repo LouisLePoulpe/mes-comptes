@@ -1,11 +1,13 @@
-# Poulpécule 2.1.6
+# Poulpécule 2.1.7
 
 - [Ouvrir le site](https://louislepoulpe.github.io/mes-comptes/)
-- [Télécharger l’APK Android signée](https://github.com/LouisLePoulpe/mes-comptes/releases/download/v2.1.6/Poulpecule-2.1.6.apk)
-- [Installation et notes de version](https://github.com/LouisLePoulpe/mes-comptes/releases/tag/v2.1.6)
+- [Télécharger l’APK Android signée](https://github.com/LouisLePoulpe/mes-comptes/releases/download/v2.1.7/Poulpecule-2.1.7.apk)
+- [Installation et notes de version](https://github.com/LouisLePoulpe/mes-comptes/releases/tag/v2.1.7)
 
 Comptes personnels isolés, données chiffrées, historique complet, import/export Excel,
 budget configurable, recherche, calculs de montants et modes clair/sombre/système.
+
+La version 2.1.7 génère les opérations périodiques du nouveau jour sans redémarrer l’application (passage de minuit, retour dans l’application, changement de fuseau) et allège l’application : icônes aux bonnes dimensions, 2,5 Mo de moins à télécharger et à garder hors ligne.
 
 La version 2.1.6 permet de supprimer, dans l’Historique, une transaction générée par une périodicité : seule l’occurrence disparaît (elle n’est pas recréée), la périodicité reste inchangée.
 
