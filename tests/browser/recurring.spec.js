@@ -270,10 +270,17 @@ test(
 
 
     /*
-     * Si recurringRuleId a bien été
-     * conservé, la suppression individuelle
-     * doit maintenant être bloquée.
+     * Une occurrence générée se supprime comme n'importe quelle transaction :
+     * seule elle disparaît de l'historique, la périodicité reste inchangée.
      */
+    page.once(
+      'dialog',
+      dialog => {
+        expect(dialog.message()).toContain('la périodicité reste inchangée')
+        return dialog.accept()
+      }
+    )
+
     await page
       .getByRole(
         'button',
@@ -287,13 +294,11 @@ test(
 
     await expect(
       page.getByRole('alert')
-    ).toContainText(
-      'Cette transaction provient d’une périodicité.'
-    )
+    ).toHaveCount(0)
 
     await expect(
       page.getByText(
-        '4 transactions',
+        '3 transactions',
         {
           exact: true,
         }
@@ -302,8 +307,8 @@ test(
 
 
     /*
-     * Recharger : aucune occurrence
-     * ne doit être dupliquée.
+     * Recharger : l'occurrence supprimée ne doit pas être recréée
+     * par la génération automatique, et rien ne doit être dupliqué.
      */
     await page.reload()
 
@@ -323,7 +328,7 @@ test(
 
     await expect(
       page.getByText(
-        '4 transactions',
+        '3 transactions',
         {
           exact: true,
         }
@@ -404,7 +409,7 @@ test(
 
     await expect(
       page.getByText(
-        '4 transactions',
+        '3 transactions',
         {
           exact: true,
         }
@@ -418,6 +423,6 @@ test(
           exact: true,
         }
       )
-    ).toHaveCount(4)
+    ).toHaveCount(3)
   }
 )

@@ -497,6 +497,64 @@ export function buildRecurringTransaction(
   }
 }
 
+/*
+ * Jours ignorés : quand l'utilisateur supprime une occurrence dans l'Historique,
+ * son jour est mémorisé dans la règle (skippedDays) pour que la génération
+ * automatique ne la recrée pas. La règle elle-même (active, dates, montant…)
+ * n'est pas modifiée.
+ */
+export const MAX_SKIPPED_DAYS = 2000
+
+export function skippedDays(rule) {
+  if (!Array.isArray(rule?.skippedDays)) return []
+
+  const days = new Set()
+
+  for (const value of rule.skippedDays) {
+    // normalizeDay(null) ou (nombre) donnerait une date fantaisiste (1970-01-01).
+    if (typeof value !== 'string') continue
+
+    try {
+      days.add(normalizeDay(value))
+    } catch {
+      // Valeur invalide : ignorée, elle ne peut correspondre à aucune occurrence.
+    }
+  }
+
+  return [...days].sort()
+}
+
+// Jour d'une occurrence générée : champ recurringOccurrence, sinon fin de l'identifiant.
+export function occurrenceDay(transaction) {
+  try {
+    if (transaction?.recurringOccurrence) {
+      return normalizeDay(transaction.recurringOccurrence)
+    }
+  } catch {
+    // On retombe sur l'identifiant.
+  }
+
+  const match =
+    /_(\d{4}-\d{2}-\d{2})$/
+      .exec(String(transaction?.id || ''))
+
+  return match ? match[1] : ''
+}
+
+// Données de règle (sans id) avec un jour ignoré en plus.
+export function withSkippedDay(rule, day) {
+  // eslint-disable-next-line no-unused-vars
+  const { id, ...data } = rule
+  const days = new Set(skippedDays(rule))
+
+  days.add(normalizeDay(day))
+
+  return {
+    ...data,
+    skippedDays: [...days].sort().slice(-MAX_SKIPPED_DAYS),
+  }
+}
+
 export function planRecurringOccurrences({
   rules,
   transactions,
@@ -528,6 +586,11 @@ export function planRecurringOccurrences({
         accounts
       )
 
+    const skipped =
+      new Set(
+        skippedDays(rule)
+      )
+
     for (
       const day
       of occurrenceDates(
@@ -535,6 +598,10 @@ export function planRecurringOccurrences({
         throughDate
       )
     ) {
+      if (skipped.has(day)) {
+        continue
+      }
+
       const id =
         recurringOccurrenceId(
           rule.id,
