@@ -64,3 +64,10 @@ Dans Historique → Modifier, une **Sortie** peut être marquée « Dépense rem
 - Une opération est enregistrée à minuit UTC du jour choisi : c'est un **jour**, pas un instant. Il se lit toujours en UTC (`src/domain/calendar.js`), jamais avec `getMonth()` ou `toLocaleDateString()` sans `timeZone`, sinon changer de fuseau (ex. Paris → New York) décale les opérations de la veille et les fait changer de mois.
 - Seule la date « aujourd'hui » (valeur par défaut des formulaires, mois affiché au démarrage, périodiques à générer) suit l'horloge locale de l'appareil.
 - `npm test` rejoue les tests de dates sous plusieurs fuseaux (`npm run test:tz`).
+
+## Suppression d'une occurrence périodique (2.1.6)
+
+- Une transaction générée par une périodicité se supprime dans l'Historique comme les autres, après confirmation. Seule cette occurrence disparaît : la règle (active ou en pause, dates, montant) n'est pas modifiée, et les soldes et statistiques sont recalculés sans elle. Arrêter, mettre en pause ou supprimer la règle reste l'affaire de Paramètres → Périodiques.
+- Le jour supprimé est mémorisé dans la règle (champ chiffré `skippedDays`, liste de jours AAAA-MM-JJ) ; sans cela, la génération automatique recréerait l'occurrence (identifiant déterministe `periodic_<règle>_<jour>`) au lancement suivant. Le jour retenu est celui de l'occurrence (`recurringOccurrence`), même si la date de la transaction a été modifiée à la main. La mémoire est écrite avant la suppression ; si celle-ci échoue, la transaction reste affichée.
+- Modifier une règle conserve ses jours ignorés. Supprimer la règle les supprime avec elle.
+- Excel : l'onglet « Transactions périodiques » a une 14e colonne facultative `JoursIgnorés` (jours séparés par « ; ») pour qu'une restauration ne ressuscite pas les occurrences supprimées. Les exports de 13 colonnes (≤ 2.1.5) restent importables.

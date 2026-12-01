@@ -9,6 +9,7 @@ import {
 } from '../domain/categoryRoles'
 import {
   RECURRENCE_UNITS,
+  skippedDays,
   validateRecurringRule,
 } from '../domain/recurring'
 import { useData } from '../data/context'
@@ -274,6 +275,14 @@ export default function Recurring({
         previous
           ? previous.active !== false
           : true,
+
+      ...(previous &&
+      skippedDays(previous).length
+        ? {
+            skippedDays:
+              skippedDays(previous),
+          }
+        : {}),
     }
 
     try {

@@ -6,6 +6,9 @@ import {
   occurrenceDates,
   recurringOccurrenceId,
   planRecurringOccurrences,
+  occurrenceDay,
+  skippedDays,
+  withSkippedDay,
 } from '../src/domain/recurring.js'
 
 import {
@@ -305,4 +308,97 @@ test('effective date prevents edited or resumed rules from backfilling skipped h
       '2027-01-05',
     ]
   )
+})
+
+
+test('an occurrence deleted from the history is remembered and never regenerated', () => {
+  const categories = [
+    { id: 'charges', nom: 'Charges', roleId: ROLE_IDS.CHARGES },
+  ]
+  const accounts = [{ id: 'main', name: 'Courant' }]
+
+  const rule = {
+    id: 'rent',
+    active: true,
+    type: FLOWS.EXPENSE,
+    montant: 800,
+    banque: 'main',
+    categoryId: 'charges',
+    description: 'Loyer',
+    startDate: '2027-01-10',
+    unit: RECURRENCE_UNITS.MONTH,
+    interval: 1,
+  }
+
+  const plan = (current, existing) =>
+    planRecurringOccurrences({
+      rules: [current],
+      transactions: existing.map(id => ({ id })),
+      categories,
+      accounts,
+      throughDate: '2027-03-31',
+    }).map(row => row.id)
+
+  // Sans mémoire : une occurrence supprimée serait recréée.
+  assert.deepEqual(
+    plan(rule, ['periodic_rent_2027-01-10', 'periodic_rent_2027-03-10']),
+    ['periodic_rent_2027-02-10']
+  )
+
+  const stored = withSkippedDay(rule, '2027-02-10')
+  const skipped = { ...stored, id: rule.id } // la ligne relue de la base retrouve son id
+
+  assert.deepEqual(
+    plan(skipped, ['periodic_rent_2027-01-10', 'periodic_rent_2027-03-10']),
+    []
+  )
+
+  // La règle n'est pas modifiée en dehors de la liste, et reste active.
+  assert.equal(skipped.active, true)
+  assert.equal(skipped.montant, 800)
+  assert.equal(skipped.startDate, '2027-01-10')
+  assert.deepEqual(skipped.skippedDays, ['2027-02-10'])
+  assert.equal('id' in stored, false)
+})
+
+test('skipped days are normalised: sorted, unique, invalid values ignored', () => {
+  assert.deepEqual(
+    skippedDays({ skippedDays: ['2027-03-10', 'nimporte quoi', '2027-02-10', '2027-03-10', null] }),
+    ['2027-02-10', '2027-03-10']
+  )
+
+  assert.deepEqual(skippedDays({}), [])
+  assert.deepEqual(skippedDays({ skippedDays: 'oups' }), [])
+
+  const twice = withSkippedDay(
+    withSkippedDay({ id: 'r', active: false }, '2027-03-10'),
+    '2027-01-10'
+  )
+
+  assert.deepEqual(twice.skippedDays, ['2027-01-10', '2027-03-10'])
+  assert.equal(twice.active, false)
+})
+
+test('the day of a generated occurrence comes from its field or, failing that, its id', () => {
+  assert.equal(
+    occurrenceDay({ id: 'x', recurringOccurrence: '2027-02-10' }),
+    '2027-02-10'
+  )
+
+  assert.equal(
+    occurrenceDay({ id: 'periodic_rent_2027-02-10' }),
+    '2027-02-10'
+  )
+
+  // Date de la transaction modifiée à la main : le jour de l'occurrence ne change pas.
+  assert.equal(
+    occurrenceDay({
+      id: 'periodic_rent_2027-02-10',
+      date: '2027-02-14T00:00:00.000Z',
+      recurringOccurrence: '2027-02-10',
+    }),
+    '2027-02-10'
+  )
+
+  assert.equal(occurrenceDay({ id: 'manuel' }), '')
 })

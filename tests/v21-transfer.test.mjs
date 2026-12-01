@@ -277,6 +277,8 @@ test(
           false,
         DateEffet:
           '2026-10-05',
+        JoursIgnorés:
+          '',
       }
     )
 
@@ -919,6 +921,141 @@ test(
           file.name
         ),
       /règle périodique.*introuvable/i
+    )
+  }
+)
+
+
+test(
+  'jours ignorés d\u2019une périodicité : exportés, relus à l\u2019identique, et fichiers sans la colonne toujours acceptés',
+  async () => {
+    const rule = {
+      id: 'rule_skip',
+      type: 'Sortie',
+      montant: 20,
+      banque: 'a1',
+      categoryId: 'c1',
+      description: 'Abonnement',
+      startDate: '2026-01-05',
+      interval: 1,
+      unit: 'month',
+      active: true,
+      effectiveFrom: '2026-01-05',
+    }
+
+    const base = {
+      accounts: [
+        { id: 'a1', name: 'Courant', color: '#123456' },
+      ],
+      initialBalances: [],
+      categories: [
+        {
+          id: 'c1',
+          nom: 'Charges 💸',
+          roleId: 'charges',
+          defaultRole: true,
+        },
+      ],
+      transactions: [],
+    }
+
+    const withSkips = {
+      ...base,
+      recurringRules: [
+        {
+          ...rule,
+          skippedDays: [
+            '2026-12-05',
+            '2026-03-05',
+            '2026-03-05',
+          ],
+        },
+      ],
+    }
+
+    const file = createExportV21(withSkips)
+
+    const parsed =
+      parseExportV21(
+        await file.arrayBuffer(),
+        file.name
+      )
+
+    assert.deepEqual(
+      parsed.recurringRules[0].skippedDays,
+      ['2026-03-05', '2026-12-05']
+    )
+
+    // Sans jour ignoré : le champ reste absent (comparaison d'import inchangée).
+    const plain =
+      createExportV21({
+        ...base,
+        recurringRules: [rule],
+      })
+
+    const plainParsed =
+      parseExportV21(
+        await plain.arrayBuffer(),
+        plain.name
+      )
+
+    assert.equal(
+      'skippedDays' in plainParsed.recurringRules[0],
+      false
+    )
+
+    // Export 2.1.5 et antérieurs : 13 colonnes, sans « JoursIgnorés ».
+    const book =
+      XLSX.read(
+        await plain.arrayBuffer(),
+        { type: 'array' }
+      )
+
+    const sheet =
+      book.Sheets['Transactions périodiques']
+
+    const range =
+      XLSX.utils.decode_range(sheet['!ref'])
+
+    assert.equal(range.e.c, 13)
+
+    for (let row = 0; row <= range.e.r; row++) {
+      delete sheet[
+        XLSX.utils.encode_cell({ r: row, c: 13 })
+      ]
+    }
+
+    range.e.c = 12
+    sheet['!ref'] = XLSX.utils.encode_range(range)
+
+    const legacy =
+      XLSX.write(
+        book,
+        { type: 'array', bookType: 'xlsx' }
+      )
+
+    assert.equal(
+      parseExportV21(legacy, 'legacy.xlsx')
+        .recurringRules[0].id,
+      'rule_skip'
+    )
+
+    // Une valeur qui n'est pas un jour est refusée.
+    sheet.N2 = { t: 's', v: 'demain' }
+    range.e.c = 13
+    sheet['!ref'] = XLSX.utils.encode_range(range)
+    sheet.N1 = { t: 's', v: 'JoursIgnorés' }
+
+    const invalid =
+      XLSX.write(
+        book,
+        { type: 'array', bookType: 'xlsx' }
+      )
+
+    assert.throws(
+      () =>
+        parseExportV21(invalid, 'bad.xlsx'),
+      /JoursIgnorés/
     )
   }
 )

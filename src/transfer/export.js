@@ -1,3 +1,4 @@
+import { skippedDays } from '../domain/recurring.js'
 import * as XLSX from 'xlsx'
 
 export const EXCEL_TYPE =
@@ -235,6 +236,7 @@ export function createExportV21({
       'Unité',
       'Active',
       'DateEffet',
+      'JoursIgnorés',
     ],
     recurringRules.map(
       rule => ({
@@ -288,6 +290,10 @@ export function createExportV21({
             rule.effectiveFrom ||
             rule.startDate
           ),
+
+        JoursIgnorés:
+          skippedDays(rule)
+            .join(';'),
       })
     )
   )

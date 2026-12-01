@@ -107,6 +107,12 @@ const V21_HEADERS =
  */
 const V21_OPTIONAL_HEADERS =
   Object.freeze({
+    'Transactions périodiques': [
+      [
+        'JoursIgnorés',
+      ],
+    ],
+
     'Transactions': [
       [
         'RemboursementDate',
@@ -1258,6 +1264,38 @@ export function parseExportV21(
               'DateEffet'
             )
 
+          // Colonne facultative (2.1.6) : jours AAAA-MM-JJ séparés par « ; ».
+          const skippedDays =
+            [
+              ...new Set(
+                String(
+                  value.JoursIgnorés ?? ''
+                )
+                  .split(';')
+                  .map(
+                    part =>
+                      part.trim()
+                  )
+                  .filter(Boolean)
+                  .map(
+                    part =>
+                      v21Day(
+                        part,
+                        'JoursIgnorés'
+                      )
+                  )
+              ),
+            ].sort()
+
+          if (
+            skippedDays.length >
+            2000
+          ) {
+            throw new Error(
+              'JoursIgnorés : trop de jours'
+            )
+          }
+
           return {
             id:
               v21Id(
@@ -1314,6 +1352,12 @@ export function parseExportV21(
               ),
 
             effectiveFrom,
+
+            ...(skippedDays.length
+              ? {
+                  skippedDays,
+                }
+              : {}),
           }
         } catch (error) {
           throw new Error(

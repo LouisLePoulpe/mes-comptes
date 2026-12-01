@@ -12,6 +12,7 @@ import { deleteDoc, updateDoc } from "../data/offline"
 import { encrypt } from "../crypto"
 import { Trash2, Pencil, X, Filter } from "lucide-react"
 import { matchesDescription } from "../domain/search"
+import { occurrenceDay, withSkippedDay } from "../domain/recurring"
 import { localDay, storedYear, storedMonthNumber, formatStoredDay } from "../domain/calendar"
 import {
   REIMBURSED_BY_MAX_LENGTH,
@@ -474,7 +475,7 @@ function ModalEdition({ transaction, categories, cryptoKey, onClose, onSave }) {
 const MOIS_NOMS = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"]
 
 export default function Historique({ cryptoKey }) {
-  const { uid, transactions, categories, accounts, accountName } = useData()
+  const { uid, transactions, categories, accounts, accountName, recurringRules } = useData()
   const [search, setSearch] = useState("")
   const [filtres, setFiltres] = useState({ banque: "", categorie: "", type: "", mois: "", annee: "" })
   const [enEdition, setEnEdition] = useState(null)
@@ -490,24 +491,42 @@ export default function Historique({ cryptoKey }) {
           current.id === id
       )
 
-    if (
+    const rule =
       transaction?.recurringRuleId
-    ) {
-      setError(
-        "Cette transaction provient d’une périodicité. Modifie ou désactive la règle périodique plutôt que de supprimer cette occurrence."
-      )
+        ? recurringRules.find(
+            current =>
+              current.id ===
+              transaction.recurringRuleId
+          )
+        : null
 
-      return
-    }
+    const message =
+      transaction?.recurringRuleId
+        ? "Supprimer cette transaction ? Elle provient d’une périodicité : seule cette occurrence est supprimée (elle ne sera pas recréée), la périodicité reste inchangée."
+        : "Supprimer cette transaction ?"
 
-    if (
-      confirm(
-        "Supprimer cette transaction ?"
-      )
-    ) {
+    if (confirm(message)) {
       setError("")
 
       try {
+        const day = occurrenceDay(transaction)
+
+        // Mémoriser le jour ignoré AVANT de supprimer : si la suppression échoue,
+        // la transaction reste affichée ; l'inverse la ferait régénérer.
+        if (rule && day) {
+          await updateDoc(
+            userDoc(
+              uid,
+              "recurringRules",
+              rule.id
+            ),
+            await encrypt(
+              withSkippedDay(rule, day),
+              cryptoKey
+            )
+          )
+        }
+
         await deleteDoc(
           userDoc(
             uid,
